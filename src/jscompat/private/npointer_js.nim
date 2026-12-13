@@ -64,10 +64,15 @@ template asDataViewIt*(x: NPointer; body): untyped {.dirty.} =
     let it = asDataView NPointerShared(x)
     body
 
+proc uint8ArrayView*[Buf: ArrayBuffer|SharedArrayBuffer](
+  d: DataView[Buf], size: Natural): TypedArray[uint8, Buf] =
+  ## unstable.
+  newUint8Array(d.buffer, d.byteOffset, cint size)
+
 proc copyMemFrom[DB: ArrayBuffer|SharedArrayBuffer](
   dst: DataView[DB], src: NPointer, size: Natural) =
   src.asDataViewIt:
-    newUint8Array(dst.buffer).set newUint8Array(it.buffer, cint 0, cint size)
+    uint8ArrayView(dst, size).set uint8ArrayView(it, size)
 
 proc copyMem*(dst, src: NPointer, size: Natural) =
   if size == 0: return
@@ -80,12 +85,12 @@ proc moveMem*(dst, src: NPointer, size: Natural) =
 proc zeroMem*(p: NPointer, size: Natural) =
   if size == 0: return
   p.asDataViewIt:
-    newUint8Array(it.buffer, cint 0, cint size).fill(uint8 0)
+    uint8ArrayView(it, size).fill(uint8 0)
 
 template cmpAux(unequalDo) {.dirty.} =
   b.asDataViewIt:
-    let av = newUint8Array(a.buffer, cint 0, cint size)
-    let bv = newUint8Array(it.buffer, cint 0, cint size)
+    let av = uint8ArrayView(a, size)
+    let bv = uint8ArrayView(it, size)
     for i in 0..<size:
       let x = av[i]
       let y = bv[i]
@@ -113,3 +118,15 @@ proc cmpMem*(a, b: NPointer, size: Natural): int =
   a.asDataViewIt:
     cmpMemFrom(it, b, size)
 
+
+proc withOffset*(p: NPointer, offset: int): NPointer =
+  if p is NPointerSingle:
+    let it = asDataView NPointerSingle(p)
+    let o = it.byteOffset.int + offset
+    NPointerSingle(d: newDataView(
+      it.buffer, cint o, cint(it.buffer.byteLength.int - o)))
+  else:
+    let it = asDataView NPointerShared(p)
+    let o = it.byteOffset.int + offset
+    NPointerShared(d: newDataView(
+      it.buffer, cint o, cint(it.buffer.byteLength.int - o)))

@@ -6,6 +6,9 @@ else:
   import std/endians
   type NPointer* = pointer
 
+  proc withOffset*(p: NPointer, offset: int): NPointer =
+    cast[NPointer](cast[int](p) + offset)
+
   const defLittleEndian* = cpuEndian == littleEndian
   template swapEndian8(a, b) = discard
   template swapIfNeed(n, o, i; elseDo) =

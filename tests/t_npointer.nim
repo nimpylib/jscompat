@@ -108,3 +108,27 @@ suite "npointer":
     dealloc b
     deallocShared shared
 
+
+  test "withOffset":
+    let p = allocSeq1(8)
+
+    let q = p.withOffset 4
+    check q.getUint8(0) == 5
+    q.setUint8 0, 42
+    check p.getUint8(4) == 42
+
+    let r = q.withOffset(-2)
+    check r.getUint8(0) == 3
+    check r.getUint8(2) == 42
+
+    let dst = alloc0(4)
+    copyMem dst, q, 4
+    check dst.getUint8(0) == 42
+    check dst.getUint8(1) == 6
+    check equalMem(dst, q, 4)
+    zeroMem q, 1
+    check p.getUint8(4) == 0
+
+    dealloc dst
+    dealloc p
+
