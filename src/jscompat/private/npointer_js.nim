@@ -1,6 +1,6 @@
 
 from pkg/handy_sugars/assumes import unreachable
-import pkg/jscompat/utils/[jsarraybuffer, jsdataview]
+import pkg/jscompat/utils/[jsarraybuffer, jsdataview, jstypedarrays]
 export defLittleEndian
 
 type
@@ -63,4 +63,53 @@ template asDataViewIt*(x: NPointer; body): untyped {.dirty.} =
   else:
     let it = asDataView NPointerShared(x)
     body
+
+proc copyMemFrom[DB: ArrayBuffer|SharedArrayBuffer](
+  dst: DataView[DB], src: NPointer, size: Natural) =
+  src.asDataViewIt:
+    newUint8Array(dst.buffer).set newUint8Array(it.buffer, cint 0, cint size)
+
+proc copyMem*(dst, src: NPointer, size: Natural) =
+  if size == 0: return
+  dst.asDataViewIt:
+    copyMemFrom(it, src, size)
+
+proc moveMem*(dst, src: NPointer, size: Natural) =
+  copyMem(dst, src, size)
+
+proc zeroMem*(p: NPointer, size: Natural) =
+  if size == 0: return
+  p.asDataViewIt:
+    newUint8Array(it.buffer, cint 0, cint size).fill(uint8 0)
+
+template cmpAux(unequalDo) {.dirty.} =
+  b.asDataViewIt:
+    let av = newUint8Array(a.buffer, cint 0, cint size)
+    let bv = newUint8Array(it.buffer, cint 0, cint size)
+    for i in 0..<size:
+      let x = av[i]
+      let y = bv[i]
+      if av[i] != bv[i]:
+        unequalDo
+
+proc equalMemFrom[DB: ArrayBuffer|SharedArrayBuffer](
+  a: DataView[DB], b: NPointer, size: Natural): bool =
+  cmpAux:
+    return false
+  return true
+
+proc equalMem*(a, b: NPointer, size: Natural): bool =
+  if size == 0: return true
+  a.asDataViewIt:
+    equalMemFrom(it, b, size)
+
+proc cmpMemFrom[DB: ArrayBuffer|SharedArrayBuffer](
+  a: DataView[DB], b: NPointer, size: Natural): int =
+  cmpAux:
+    return (if x < y: -1 else: 1)
+
+proc cmpMem*(a, b: NPointer, size: Natural): int =
+  if size == 0: return 0
+  a.asDataViewIt:
+    cmpMemFrom(it, b, size)
 
