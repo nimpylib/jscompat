@@ -6,6 +6,16 @@ else:
   import std/endians
   type NPointer* = pointer
 
+  template genImpl(T) {.dirty.} =
+    proc getROPtr*(s: T, start=0, stop=s.len): (NPointer, int) =
+      (s[start].addr, stop-start)
+  genImpl openArray[char]
+  genImpl cstring
+  proc add*(s: var string, p: NPointer, len: int) =
+    let L = s.len
+    s.setLen L + len
+    copyMem(s[L].addr, p, len)
+
   proc withOffset*(p: NPointer, offset: int): NPointer =
     cast[NPointer](cast[int](p) + offset)
 

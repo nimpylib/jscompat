@@ -1,6 +1,6 @@
 
 from pkg/handy_sugars/assumes import unreachable
-import pkg/jscompat/utils/[jsarraybuffer, jsdataview, jstypedarrays]
+import pkg/jsbuiltins/[jsarraybuffer, jsdataview, jstypedarrays, jstypedarraysOps]
 export defLittleEndian
 
 type
@@ -11,7 +11,10 @@ type
     d: DataView[SharedArrayBuffer]
 
 using n: int
-proc alloc*(n): NPointer = NPointerSingle(d: newDataView newArrayBuffer n)
+proc newNPointer(dv: DataView[ArrayBuffer]): NPointer =
+  # internal.
+  NPointerSingle(d: dv)
+proc alloc*(n): NPointer = newNPointer newDataView newArrayBuffer n
 proc alloc0*(n): NPointer = alloc(n)
 
 proc allocShared*(n): NPointer = NPointerShared(d: newDataView newSharedArrayBuffer n)
@@ -56,6 +59,7 @@ genFGS 32
 proc asDataView(x: NPointerSingle): DataView[ArrayBuffer] = x.d
 proc asDataView(x: NPointerShared): DataView[SharedArrayBuffer] = x.d
 template asDataViewIt*(x: NPointer; body): untyped {.dirty.} =
+  ## JS only.
   bind NPointerSingle, NPointerShared, asDataView
   if x is NPointerSingle:
     let it = asDataView NPointerSingle(x)
@@ -66,8 +70,24 @@ template asDataViewIt*(x: NPointer; body): untyped {.dirty.} =
 
 proc uint8ArrayView*[Buf: ArrayBuffer|SharedArrayBuffer](
   d: DataView[Buf], size: Natural): TypedArray[uint8, Buf] =
+  ## JS only.
   ## unstable.
   newUint8Array(d.buffer, d.byteOffset, cint size)
+
+template genImpl(T) {.dirty.} =
+  proc getROPtr*(s: T, start=0, stop=s.len): (NPointer, int) =
+    let arr = s.toUint8Array
+    assert arr.byteOffset == 0
+    let L = stop - start
+    let dv = newDataView(arr.buffer, start, L)
+    (newNPointer dv, L)
+
+genImpl openArray[char]
+genImpl cstring
+
+proc add*(s: var string, p: NPointer, len: int) =
+  p.asDataViewIt:
+    s.add it.uint8ArrayView(len)
 
 proc copyMemFrom[DB: ArrayBuffer|SharedArrayBuffer](
   dst: DataView[DB], src: NPointer, size: Natural) =
