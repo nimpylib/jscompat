@@ -1,6 +1,6 @@
 # Package
 
-version       = "0.1.11"
+version       = "0.1.12"
 author        = "litlighilit"
 description   = "Compatible layer for some of Nim's stdlib, for node or deno, as well as WASI"
 license       = "MIT"
