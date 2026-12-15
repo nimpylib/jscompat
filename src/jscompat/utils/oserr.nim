@@ -39,11 +39,14 @@ proc getErrno(e: JsObject): cint =
     else:
       fallbackV
   do:
-    let name = e.code.to cstring
+    let code = e.code
+    if code.isUndefined:
+      return fallbackV
+    let name = code.to cstring
     for k, v in pairs(errorcode):
       if v == name:
         return cint k
-    unreachable("Not registered errno(ref Errno enum inpkg/errno)")
+    unreachable("Not registered errno(ref Errno enum in pkg/errno): " & $name)
     # without following, res may become NaN due to `-undefined`
     #fallbackV
 
